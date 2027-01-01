@@ -157,7 +157,14 @@ function whiteboardPath(points: WhiteboardPoint[], closed = false): string {
   return closed ? `${path} Z` : path
 }
 
-function Whiteboard({ doc, localOrigin, user, theme }: { doc: Y.Doc; localOrigin: object; user: User; theme: Theme }) {
+function Whiteboard({ doc, localOrigin, user, theme, demo = false, onContinueToAuth }: {
+  doc: Y.Doc
+  localOrigin: object
+  user: User
+  theme: Theme
+  demo?: boolean
+  onContinueToAuth?: (mode: AuthMode) => void
+}) {
   const strokes = doc.getMap<WhiteboardItem>('whiteboard-items')
   const [items, setItems] = useState(() => [...strokes.values()])
   const [tool, setTool] = useState<WhiteboardTool>('pen')
@@ -289,10 +296,10 @@ function Whiteboard({ doc, localOrigin, user, theme }: { doc: Y.Doc; localOrigin
   const colors = ['#f8f7ff', '#b4a7ff', '#72dfbf', '#ffb66d', '#ff7d9a']
 
   return (
-    <section className={`whiteboard-shell ${theme === 'light' ? 'whiteboard-light' : ''}`} aria-label="Collaborative whiteboard">
+    <section className={`whiteboard-shell ${demo ? 'guest-whiteboard' : ''} ${theme === 'light' ? 'whiteboard-light' : ''}`} aria-label={demo ? 'Guest demo whiteboard' : 'Collaborative whiteboard'} data-demo={demo}>
       <div className="whiteboard-heading">
-        <div><span className="section-kicker">SHARED CANVAS</span><h2>Sketch it together.</h2><p>Every mark syncs to authorized teammates as you draw.</p></div>
-        <span className="whiteboard-live"><i /> Yjs live</span>
+        <div><span className="section-kicker">{demo ? 'LOCAL GUEST DEMO' : 'SHARED CANVAS'}</span><h2>{demo ? 'Make a little mess.' : 'Sketch it together.'}</h2><p>{demo ? 'Pick a tool and draw. Nothing here is saved or shared.' : 'Every mark syncs to authorized teammates as you draw.'}</p></div>
+        <span className="whiteboard-live"><i /> {demo ? 'Local only' : 'Yjs live'}</span>
       </div>
       <div className="whiteboard-toolbar" role="toolbar" aria-label="Whiteboard tools">
         <div className="whiteboard-tool-group">
@@ -350,8 +357,41 @@ function Whiteboard({ doc, localOrigin, user, theme }: { doc: Y.Doc; localOrigin
           {tool === 'eraser' && eraserPoint && <circle className="eraser-cursor" cx={eraserPoint.x} cy={eraserPoint.y} r="18" />}
         </svg>
       </div>
-      <div className="whiteboard-footnote"><span>✳</span> Erasing removes only the marks touched. Undo and redo apply to your own edits.</div>
+      <div className="whiteboard-footnote"><span>✳</span>{demo ? 'Guest work stays in this page only and disappears when you leave. Sign up or log in to save and share boards.' : 'Erasing removes only the marks touched. Undo and redo apply to your own edits.'}</div>
+      {demo && onContinueToAuth && <div className="guest-whiteboard-actions"><button type="button" className="button button-primary" onClick={() => onContinueToAuth('register')}>Create an account to save work <span>↗</span></button><button type="button" className="guest-login-button" onClick={() => onContinueToAuth('login')}>Already have an account? Log in</button></div>}
     </section>
+  )
+}
+
+function GuestDemo({ theme, onToggleTheme, onBack, onContinueToAuth }: {
+  theme: Theme
+  onToggleTheme: () => void
+  onBack: () => void
+  onContinueToAuth: (mode: AuthMode) => void
+}) {
+  const doc = useMemo(() => new Y.Doc(), [])
+  const localOrigin = useMemo(() => ({ guestDemo: true }), [])
+  const guestUser = useMemo(() => ({ id: 'guest-demo', email: 'Guest demo' }), [])
+
+  useEffect(() => () => doc.destroy(), [doc])
+
+  return (
+    <div className="guest-demo-page">
+      <header className="guest-demo-header">
+        <a className="landing-brand" href="#home" onClick={(event) => { event.preventDefault(); onBack() }} aria-label="Return to Orbit home"><span className="brand-mark">o</span>orbit</a>
+        <div className="guest-demo-label"><span>✳</span><span><strong>Guest playground</strong><small>Local only · not saved or shared</small></span></div>
+        <div className="guest-demo-nav">
+          <ThemeToggle theme={theme} onToggle={onToggleTheme} />
+          <button type="button" className="guest-login-button" onClick={() => onContinueToAuth('login')}>Log in</button>
+          <button type="button" className="button button-primary guest-signup-button" onClick={() => onContinueToAuth('register')}>Sign up <span>↗</span></button>
+        </div>
+      </header>
+      <main className="guest-demo-main">
+        <div className="guest-demo-intro"><span className="section-kicker">NO ACCOUNT NEEDED TO TRY</span><h1>Draw first.<br /><em>Decide later.</em></h1><p>Play with the graph-paper canvas and tools. Your sketch lives only in this page; create an account when you want a board you can keep and share.</p></div>
+        <Whiteboard doc={doc} localOrigin={localOrigin} user={guestUser} theme={theme} demo onContinueToAuth={onContinueToAuth} />
+        <div className="guest-demo-footer"><span>Your demo stays private to this browser session.</span><button type="button" onClick={() => onContinueToAuth('register')}>Ready to keep a board? Create an account <span>↗</span></button></div>
+      </main>
+    </div>
   )
 }
 
@@ -364,8 +404,15 @@ function ThemeToggle({ theme, onToggle }: { theme: Theme; onToggle: () => void }
   )
 }
 
-function LandingPage({ token, onAuthenticated, theme, onToggleTheme }: { token: string | null; onAuthenticated: (token: string, user: User) => void; theme: Theme; onToggleTheme: () => void }) {
-  const [authMode, setAuthMode] = useState<AuthMode>('register')
+function LandingPage({ token, onAuthenticated, theme, onToggleTheme, onTryDemo, initialAuthMode }: {
+  token: string | null
+  onAuthenticated: (token: string, user: User) => void
+  theme: Theme
+  onToggleTheme: () => void
+  onTryDemo: () => void
+  initialAuthMode: AuthMode
+}) {
+  const [authMode, setAuthMode] = useState<AuthMode>(initialAuthMode)
   const [authEmail, setAuthEmail] = useState('')
   const [authPassword, setAuthPassword] = useState('')
   const [authError, setAuthError] = useState('')
@@ -374,6 +421,10 @@ function LandingPage({ token, onAuthenticated, theme, onToggleTheme }: { token: 
   const [review, setReview] = useState<Review | null>(null)
   const [reviewError, setReviewError] = useState('')
   const [reviewBusy, setReviewBusy] = useState(false)
+
+  useEffect(() => {
+    if (window.location.hash === '#auth') document.getElementById('auth')?.scrollIntoView()
+  }, [])
 
   const reviewSprint = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -445,6 +496,7 @@ function LandingPage({ token, onAuthenticated, theme, onToggleTheme }: { token: 
             <p>One shared flowboard for the plans, tasks, and tiny updates that move a team forward — live, as they happen.</p>
             <div className="hero-actions">
               <a className="button button-primary" href="#auth" onClick={() => setAuthMode('register')}>Create your free workspace <span>↗</span></a>
+              <button className="button button-demo" type="button" onClick={onTryDemo}>Try the whiteboard demo <span>✎</span></button>
               <a className="text-link" href="#features">See how it works <span>↓</span></a>
             </div>
             <div className="hero-note"><span className="avatar avatar-lavender">AM</span><span className="avatar avatar-peach">JD</span><span className="avatar avatar-green">SK</span><span>Ideas in sync, not in silos.</span></div>
@@ -528,7 +580,7 @@ function LandingPage({ token, onAuthenticated, theme, onToggleTheme }: { token: 
 
         <section className="signup-section" id="auth">
           <div className="signup-prompt"><div className="section-kicker">MAKE ROOM FOR GOOD WORK</div><h2>Your next board<br /><em>starts here.</em></h2><p>Set up a local account, create a board, and share its invite ID with the people you want to work with.</p><div className="signup-benefits"><span>✓ No hosted account required</span><span>✓ Passwords hashed on the server</span><span>✓ Optional local MongoDB persistence</span></div></div>
-          <div className="auth-card"><div className="auth-card-head"><span className="auth-card-icon">o</span><div><strong>Welcome to Orbit</strong><small>Workspace access, made simple</small></div></div><div className="auth-tabs"><button type="button" className={authMode === 'register' ? 'active' : ''} onClick={() => { setAuthMode('register'); setAuthError('') }}>Create account</button><button type="button" className={authMode === 'login' ? 'active' : ''} onClick={() => { setAuthMode('login'); setAuthError('') }}>Log in</button></div><form onSubmit={authenticate}><label htmlFor="auth-email">Email</label><input id="auth-email" type="email" autoComplete="email" required maxLength={254} value={authEmail} onChange={(event) => setAuthEmail(event.target.value)} placeholder="you@example.com" /><label htmlFor="auth-password">Password</label><input id="auth-password" type="password" autoComplete={authMode === 'register' ? 'new-password' : 'current-password'} minLength={8} maxLength={72} required value={authPassword} onChange={(event) => setAuthPassword(event.target.value)} placeholder="At least 8 characters" />{authError && <p className="form-error" role="alert">{authError}</p>}<button className="button button-primary auth-submit" type="submit" disabled={authBusy}>{authBusy ? 'One moment…' : authMode === 'register' ? 'Create your account' : 'Log in'} <span>↗</span></button></form><p className="auth-footnote">Use a unique password. In local-only mode, account data lives in server memory until the server stops.</p></div>
+          <div className="auth-card"><div className="auth-card-head"><span className="auth-card-icon">o</span><div><strong>Welcome to Orbit</strong><small>Workspace access, made simple</small></div></div><div className="auth-tabs"><button type="button" className={authMode === 'register' ? 'active' : ''} onClick={() => { setAuthMode('register'); setAuthError('') }}>Create account</button><button type="button" className={authMode === 'login' ? 'active' : ''} onClick={() => { setAuthMode('login'); setAuthError('') }}>Log in</button></div><form onSubmit={authenticate}><label htmlFor="auth-email">Email</label><input id="auth-email" type="email" autoComplete="email" required maxLength={254} value={authEmail} onChange={(event) => setAuthEmail(event.target.value)} placeholder="you@example.com" /><label htmlFor="auth-password">Password</label><input id="auth-password" type="password" autoComplete={authMode === 'register' ? 'new-password' : 'current-password'} minLength={8} maxLength={72} required value={authPassword} onChange={(event) => setAuthPassword(event.target.value)} placeholder="At least 8 characters" />{authError && <p className="form-error" role="alert">{authError}</p>}<button className="button button-primary auth-submit" type="submit" disabled={authBusy}>{authBusy ? 'One moment…' : authMode === 'register' ? 'Create your account' : 'Log in'} <span>↗</span></button></form><p className="auth-footnote">{authMode === 'login' ? 'Sign-in never creates an account. First time here? Choose Create account first.' : 'Use a unique password. In local-only mode, account data lives in server memory until the server stops.'}</p></div>
         </section>
       </main>
       <footer className="landing-footer"><a className="landing-brand" href="#home"><span className="brand-mark">o</span>orbit</a><span>Shared work, moving forward.</span><nav aria-label="Footer navigation"><a href="#about">About</a><a href="#features">Features</a><a href="#use-cases">Use cases</a><a href="#auth">Get started</a></nav></footer>
@@ -815,6 +867,8 @@ function App() {
   const [user, setUser] = useState<User | null>(null)
   const [authLoading, setAuthLoading] = useState(Boolean(token))
   const [selectedBoard, setSelectedBoard] = useState<BoardSummary | null>(null)
+  const [showGuestDemo, setShowGuestDemo] = useState(false)
+  const [initialAuthMode, setInitialAuthMode] = useState<AuthMode>('register')
   const [theme, setTheme] = useState<Theme>(() => localStorage.getItem('orbit-theme') === 'light' ? 'light' : 'dark')
 
   useEffect(() => {
@@ -858,7 +912,10 @@ function App() {
   const toggleTheme = () => setTheme((current) => current === 'dark' ? 'light' : 'dark')
 
   if (authLoading) return <div className="loading-screen"><span className="brand-mark">o</span><p>Opening your workspace…</p></div>
-  if (!token || !user) return <LandingPage token={token} onAuthenticated={onAuthenticated} theme={theme} onToggleTheme={toggleTheme} />
+  if (showGuestDemo && (!token || !user)) {
+    return <GuestDemo theme={theme} onToggleTheme={toggleTheme} onBack={() => { setShowGuestDemo(false); window.location.hash = 'home'; window.scrollTo(0, 0) }} onContinueToAuth={(mode) => { setInitialAuthMode(mode); setShowGuestDemo(false); window.location.hash = 'auth' }} />
+  }
+  if (!token || !user) return <LandingPage token={token} onAuthenticated={onAuthenticated} theme={theme} onToggleTheme={toggleTheme} onTryDemo={() => { setShowGuestDemo(true); window.scrollTo(0, 0) }} initialAuthMode={initialAuthMode} />
   if (selectedBoard) return <BoardWorkspace key={selectedBoard.id} token={token} user={user} board={selectedBoard} onBack={() => setSelectedBoard(null)} onSignOut={signOut} theme={theme} onToggleTheme={toggleTheme} />
   return <Dashboard token={token} user={user} onSignOut={signOut} onOpenBoard={setSelectedBoard} theme={theme} onToggleTheme={toggleTheme} />
 }

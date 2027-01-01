@@ -28,6 +28,8 @@ npm run dev
 
 Open the local Vite URL (normally `http://localhost:5173`). Create an account with an email and a unique password of at least 8 characters, then create a board. Open another browser tab, register a second local account, and join the first account's board using its invite ID to try live collaboration.
 
+Want to explore first? Choose **Try the whiteboard demo** on the landing page. The guest canvas works without an account, stays only in the current page session, and is not saved or shared. Sign up or log in when you want to create or join a persistent board. Logging in never creates an account; register first if you are new.
+
 Without MongoDB, user accounts, board membership, and Yjs state are kept in server memory and are lost when the backend stops. Passwords are bcrypt-hashed; the API returns a signed 12-hour JWT. The browser keeps that token in session storage, and WebSocket clients authenticate with a first-message token before they can exchange board updates.
 
 The whiteboard supports freehand pen and marker strokes, lines, arrows, rectangles, ellipses, and a selective eraser. Each mark is a separate Yjs item, so erasing targets only marks touched by the eraser; undo and redo track the current user's edits rather than reverting collaborators' work. The landing page includes example use cases and a large animated product preview; the motion respects the operating system's reduced-motion preference.
@@ -71,6 +73,7 @@ The sprint-review section works without an AI key and performs a simple local su
 cd server
 npm run build
 npm audit --omit=dev
+npm test
 
 cd ..\client
 npm run build

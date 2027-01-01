@@ -238,6 +238,14 @@
 .whiteboard-light .whiteboard-live { color: #39775f; background: #e9f7f0; border-color: #d2ecdf; }
 .whiteboard-light .whiteboard-colors { border-color: #e7e5ef; }
 .whiteboard-light .ink-swatch { border-color: #c8c6d1; }
+:root[data-theme='dark'] .button-demo { color: #fff2a8; background: #2c2540; border-color: #a99df5; }
+:root[data-theme='dark'] .button-demo:hover { color: #fff; background: #3a3155; }
+:root[data-theme='dark'] .guest-demo-header .landing-brand { color: #fbf8ff; }
+:root[data-theme='dark'] .guest-demo-intro .section-kicker,
+:root[data-theme='dark'] .guest-whiteboard .whiteboard-heading .section-kicker { color: #99e8ff; }
+:root[data-theme='dark'] .guest-whiteboard .whiteboard-heading h2 { color: #fff2a8; }
+:root[data-theme='dark'] .guest-whiteboard .whiteboard-heading p,
+:root[data-theme='dark'] .guest-whiteboard .whiteboard-footnote { color: #e2daef; }
 
 @media (prefers-reduced-motion: reduce) {
   .theme-toggle { transition: none; }
