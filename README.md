@@ -59,6 +59,12 @@ The sprint-review section works without an AI key and performs a simple local su
 - MongoDB/Mongoose persistence is opt-in; memory mode is the default.
 - Board totals include owned and shared boards, task counts, a breakdown chart, and project-domain counts.
 
+## Key system highlights
+
+- **Conflict-free real-time sync:** Yjs document updates travel over authenticated WebSockets to authorized board members. The client reconnects automatically; while offline, edits remain only in the current page's memory and can be lost on reload. Network latency varies, and multiplayer cursor awareness is not currently implemented.
+- **Debounced MongoDB persistence:** When `MONGODB_URI` is configured, the server serializes Yjs document snapshots and saves them after updates. Memory mode remains the default.
+- **Board assistant:** The assistant validates a limited set of commands, currently adding tasks and moving them between columns, then applies them to the shared Yjs document. It is deterministic and does not call an LLM; optional provider-backed AI is available only for sprint review.
+
 ## Checks
 
 ```powershell
